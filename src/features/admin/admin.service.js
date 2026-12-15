@@ -316,7 +316,10 @@ export const exportEventRegistrationsAsExcel = async (eventId = null) => {
     }
   }
   const registrations = await eventRegRepo.getAllRegistrationsForExport(filter);
-  const result = await syncEventRegistrationsToSheets(registrations, eventTitle);
+  const result = await syncEventRegistrationsToSheets(
+    registrations,
+    eventTitle,
+  );
   return {
     success: true,
     message: "Google Sheet updated successfully",
@@ -382,4 +385,14 @@ export const deleteEvent = async (eventId) => {
   }
 
   return event;
+};
+
+export const markPresent = async (regId) => {
+  const registration = await eventRegRepo.findRegistrationById(regId);
+
+  if (!registration) {
+    throw new AppError("Registration not found", 404);
+  }
+
+  return await eventRegRepo.markPresent(regId);
 };

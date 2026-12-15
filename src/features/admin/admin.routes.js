@@ -114,25 +114,34 @@ router.post("/payments/retry-receipts", adminController.retryMissingReceipts);
 router.get("/stats", adminController.getDashboardStats);
 
 router.get("/events", adminController.getAllEvents);
+
 router.get(
   "/events/:id",
   validate(eventValidation.getEventByIdSchema),
   adminController.getEventById,
 );
+
 router.post(
   "/events",
   validate(eventValidation.createEventSchema),
   adminController.createEvent,
 );
+
 router.patch(
   "/events/:id",
   validate(eventValidation.updateEventSchema),
   adminController.updateEvent,
 );
+
 router.delete(
   "/events/:id",
   validate(eventValidation.deleteEventSchema),
   adminController.deleteEvent,
+);
+
+router.patch(
+  "/events/registrations/:id/mark-present",
+  adminController.markPresent,
 );
 
 export default router;

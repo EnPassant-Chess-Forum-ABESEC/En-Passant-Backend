@@ -117,7 +117,8 @@ export const deleteEventRegistration = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: "Event registration and all associated records deleted successfully",
+      message:
+        "Event registration and all associated records deleted successfully",
     });
   } catch (error) {
     next(error);
@@ -724,6 +725,21 @@ export const deleteEvent = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Event deleted successfully",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const markPresent = async (req, res, next) => {
+  try {
+    await adminService.markPresent(req.params.id);
+
+    await logAdminAction(req.user, "MARK_PRESENT", req.params.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Marked present",
     });
   } catch (error) {
     next(error);

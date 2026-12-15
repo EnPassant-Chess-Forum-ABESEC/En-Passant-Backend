@@ -49,9 +49,18 @@ export const countRegistrationsByEventId = async (eventId, filter = {}) => {
 
 export const findAllRegistrationsByEventId = async (eventId, filter = {}) => {
   return await EventRegistration.find({ eventId, ...filter })
-    .populate("registeredBy", "userName email phoneNumber collegeEmail chessAccounts")
-    .populate("team.leaderId", "userName email phoneNumber collegeEmail chessAccounts")
-    .populate("team.members.userId", "userName email phoneNumber collegeEmail chessAccounts")
+    .populate(
+      "registeredBy",
+      "userName email phoneNumber collegeEmail chessAccounts",
+    )
+    .populate(
+      "team.leaderId",
+      "userName email phoneNumber collegeEmail chessAccounts",
+    )
+    .populate(
+      "team.members.userId",
+      "userName email phoneNumber collegeEmail chessAccounts",
+    )
     .sort({ createdAt: 1 });
 };
 
@@ -173,13 +182,25 @@ export const deleteLeader = async (regId, newLeaderId) => {
   );
 };
 
-export const updateRegistrationStatus = async (regId, status, paymentStatus) => {
+export const updateRegistrationStatus = async (
+  regId,
+  status,
+  paymentStatus,
+) => {
   const update = {};
   if (status) update.status = status;
   if (paymentStatus) update.paymentStatus = paymentStatus;
   return await EventRegistration.findByIdAndUpdate(
     regId,
     { $set: update },
+    { returnDocument: "after" },
+  );
+};
+
+export const markPresent = async (regId) => {
+  return await EventRegistration.findByIdAndUpdate(
+    regId,
+    { $set: { hasAttended: true } },
     { returnDocument: "after" },
   );
 };

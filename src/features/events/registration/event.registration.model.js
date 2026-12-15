@@ -153,6 +153,10 @@ const eventRegistrationSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    hasAttended: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true },
 );
