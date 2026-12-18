@@ -16,6 +16,7 @@ import {
   syncEventRegistrationsToSheets,
 } from "../../utils/googleSheets.util.js";
 import { clearAdminCache } from "../../redis/redis.client.js";
+import { queueCertificateForRegistration } from "../certificate/certificate.service.js";
 
 export const getAllApplications = async (filters) => {
   const query = {};
@@ -387,12 +388,23 @@ export const deleteEvent = async (eventId) => {
   return event;
 };
 
-export const markPresent = async (regId) => {
+export const markPresent = async (regId, hasAttended = true) => {
   const registration = await eventRegRepo.findRegistrationById(regId);
 
   if (!registration) {
     throw new AppError("Registration not found", 404);
   }
 
-  return await eventRegRepo.markPresent(regId);
+  const nextAttended =
+    hasAttended !== undefined ? Boolean(hasAttended) : true;
+  const updated = await eventRegRepo.markPresent(regId, nextAttended);
+  await clearAdminCache("admin:event-registrations:*");
+
+  if (nextAttended) {
+    queueCertificateForRegistration(regId).catch((err) => {
+      console.error("Failed to enqueue certificate on markPresent:", err);
+    });
+  }
+
+  return updated;
 };

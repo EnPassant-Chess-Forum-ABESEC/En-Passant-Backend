@@ -733,13 +733,21 @@ export const deleteEvent = async (req, res, next) => {
 
 export const markPresent = async (req, res, next) => {
   try {
-    await adminService.markPresent(req.params.id);
+    const updated = await adminService.markPresent(
+      req.params.id,
+      req.body?.hasAttended,
+    );
 
-    await logAdminAction(req.user, "MARK_PRESENT", req.params.id);
+    await logAdminAction(req.user, "MARK_PRESENT", req.params.id, {
+      hasAttended: updated.hasAttended,
+    });
 
     return res.status(200).json({
       success: true,
-      message: "Marked present",
+      message: updated.hasAttended
+        ? "Participant marked present"
+        : "Participant marked absent",
+      registration: updated,
     });
   } catch (error) {
     next(error);

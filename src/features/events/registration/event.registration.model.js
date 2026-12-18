@@ -168,6 +168,7 @@ eventRegistrationSchema.index({
   status: 1,
 });
 eventRegistrationSchema.index({ eventId: 1, isConfirmed: 1 });
+eventRegistrationSchema.index({ eventId: 1, hasAttended: 1 });
 
 eventRegistrationSchema.index(
   { eventId: 1, "team.teamName": 1 },

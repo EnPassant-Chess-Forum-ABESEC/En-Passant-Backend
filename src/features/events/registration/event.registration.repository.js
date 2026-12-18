@@ -197,10 +197,10 @@ export const updateRegistrationStatus = async (
   );
 };
 
-export const markPresent = async (regId) => {
+export const markPresent = async (regId, hasAttended = true) => {
   return await EventRegistration.findByIdAndUpdate(
     regId,
-    { $set: { hasAttended: true } },
+    { $set: { hasAttended: Boolean(hasAttended) } },
     { returnDocument: "after" },
   );
 };

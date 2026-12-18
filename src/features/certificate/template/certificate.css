@@ -1,0 +1,244 @@
+@page {
+  size: 1450px 1024px;
+  margin: 0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Cinzel', serif;
+  background-color: #1f1a18;
+}
+
+.page-wrapper {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  overflow-x: auto;
+}
+
+.certificate-container {
+  position: relative;
+  width: 1450px;
+  height: 1024px;
+  min-width: 1450px;
+  min-height: 1024px;
+  overflow: hidden;
+  background-color: #f2e9e4;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  font-family: 'Cinzel', serif;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.certificate-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.certificate-content {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  font-family: 'Cinzel', serif;
+  text-align: center;
+}
+
+.cert-element {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-family: 'Cinzel', serif;
+}
+
+/* Main heading: ACC */
+.cert-main-heading {
+  top: 24.3%;
+  width: 60%;
+  font-size: 104px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #4d030e;
+  text-transform: uppercase;
+}
+
+/* Championship title: ABES CHESS CHAMPIONSHIP 2026 */
+.cert-championship-title {
+  top: 33.1%;
+  width: 76%;
+  font-size: 37px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  color: #9e5d47;
+  text-transform: uppercase;
+}
+
+/* Certificate heading: CERTIFICATE OF ACHIEVEMENT */
+.cert-heading {
+  top: 38.6%;
+  width: 80%;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.035em;
+  color: #4b040f;
+  text-transform: uppercase;
+}
+
+/* Presentation heading: PRESENTED TO */
+.cert-presented-to {
+  top: 47.0%;
+  width: 60%;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  color: #111111;
+  text-transform: uppercase;
+}
+
+/* Dynamic student name container */
+.cert-name-box {
+  top: 51.0%;
+  width: 76%;
+  height: 8.8%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.student-name {
+  margin: 0;
+  max-width: 100%;
+  font-family: 'Cinzel', serif;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.05em;
+  word-spacing: 0.14em;
+  color: #4b040f;
+  text-transform: uppercase;
+  text-align: center;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.student-name--md {
+  font-size: 38px;
+  letter-spacing: 0.04em;
+}
+
+.student-name--sm {
+  font-size: 31px;
+  letter-spacing: 0.03em;
+}
+
+.student-name--xs {
+  font-size: 25px;
+  letter-spacing: 0.02em;
+  line-height: 1.18;
+}
+
+/* Achievement statement */
+.cert-statement {
+  top: 60.8%;
+  width: 78%;
+  font-size: 21.5px;
+  font-weight: 600;
+  line-height: 1.56;
+  letter-spacing: 0.035em;
+  color: #111111;
+  text-align: center;
+}
+
+.cert-category {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Footer signatories positioned directly below g1.png signature lines (y = 83.8%) */
+.cert-footer-item {
+  position: absolute;
+  top: 85.2%;
+  width: 27%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: 'Cinzel', serif;
+}
+
+.cert-footer-left {
+  left: 22.71%;
+}
+
+.cert-footer-center {
+  left: 50.10%;
+}
+
+.cert-footer-right {
+  left: 78.22%;
+}
+
+.signatory-name {
+  margin: 0;
+  font-size: 19.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  color: #111111;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.signatory-role {
+  margin: 3px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.035em;
+  color: #48070e;
+  text-transform: uppercase;
+}
+
+@media print {
+  html,
+  body {
+    width: 1450px;
+    height: 1024px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .page-wrapper {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+  }
+
+  .certificate-container {
+    box-shadow: none;
+    margin: 0;
+  }
+}

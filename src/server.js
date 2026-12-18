@@ -4,6 +4,7 @@ import { initSyncWorker } from "./features/sync/sync.worker.js";
 import { initSyncScheduler } from "./features/sync/sync.scheduler.js";
 import { initEmailWorker } from "./features/email/email.worker.js";
 import { initReceiptWorker } from "./features/payments/receipt.worker.js";
+import { initCertificateWorker } from "./features/certificate/certificate.worker.js";
 import Settings from "./features/settings/settings.model.js";
 import { scheduleTasksAvailableDispatch } from "./features/email/email.queue.js";
 
@@ -13,6 +14,7 @@ initSyncWorker();
 initSyncScheduler();
 initEmailWorker();
 initReceiptWorker();
+initCertificateWorker();
 
 app.listen(process.env.PORT, async () => {
   console.log(`Server is running on port ${process.env.PORT}`);

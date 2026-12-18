@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1450, initial-scale=1.0" />
+    <title>ACC Chess Championship 2026 - Certificate of Participation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="certificate.css" />
+  </head>
+  <body>
+    <% const trimmedName = (typeof name === 'string' ? name : '').trim(); const
+    nameSizeClass = trimmedName.length > 38 ? 'student-name--xs' :
+    trimmedName.length > 28 ? 'student-name--sm' : trimmedName.length > 20 ?
+    'student-name--md' : ''; %>
+    <main class="page-wrapper">
+      <section
+        class="certificate-container"
+        aria-label="ACC Chess Championship 2026 Certificate"
+      >
+        <img
+          src="certificate_background.png"
+          alt="ACC Chess Championship 2026 Certificate Background"
+          class="certificate-bg"
+        />
+
+        <div class="certificate-content">
+          <h1 class="cert-element cert-main-heading">ACC</h1>
+
+          <p class="cert-element cert-championship-title">
+            ABES CHESS CHAMPIONSHIP 2026
+          </p>
+
+          <h2 class="cert-element cert-heading">
+            CERTIFICATE OF PARTICIPATION
+          </h2>
+
+          <p class="cert-element cert-presented-to">PRESENTED TO</p>
+
+          <div class="cert-element cert-name-box">
+            <p class="student-name <%= nameSizeClass %>"><%= name %></p>
+          </div>
+
+          <p class="cert-element cert-statement">
+            FOR PARTICIPATING IN THE
+            <span class="cert-category"><%= category %></span> CATEGORY AT ACC
+            '26,<br />
+            ORGANIZED BY THE EN-PASSANT CHESS FORUM OF ABES ENGINEERING<br />
+            COLLEGE, HELD ON 22ND AND 24TH NOVEMBER 2026.
+          </p>
+
+          <div class="cert-footer-item cert-footer-left">
+            <p class="signatory-name">ANKUR DIXIT</p>
+            <p class="signatory-role">FACULTY COORDINATOR</p>
+          </div>
+
+          <div class="cert-footer-item cert-footer-center">
+            <p class="signatory-name">PROF. (DR.) AMITA TRIPATHI</p>
+            <p class="signatory-role">DSW</p>
+          </div>
+
+          <div class="cert-footer-item cert-footer-right">
+            <p class="signatory-name">PROF. (DR.) ALOK CHAUHAN</p>
+            <p class="signatory-role">DIRECTOR</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

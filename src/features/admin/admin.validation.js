@@ -199,3 +199,17 @@ export const verifyPaymentSchema = z.object({
     reason: z.string().optional(),
   }),
 });
+
+export const markPresentSchema = z.object({
+  params: z.object({
+    id: z
+      .string()
+      .regex(/^[0-9a-fA-F]{24}$/, "Invalid Registration ID format"),
+  }),
+  body: z
+    .object({
+      hasAttended: z.boolean().optional(),
+    })
+    .optional()
+    .default({}),
+});

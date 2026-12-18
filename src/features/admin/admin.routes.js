@@ -141,6 +141,7 @@ router.delete(
 
 router.patch(
   "/events/registrations/:id/mark-present",
+  validate(adminValidation.markPresentSchema),
   adminController.markPresent,
 );
 
