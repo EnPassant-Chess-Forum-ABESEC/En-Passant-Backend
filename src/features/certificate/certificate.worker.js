@@ -1,8 +1,8 @@
+import { existsSync } from "fs";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
-import ejs from "ejs";
-import puppeteer from "puppeteer";
+import PDFDocument from "pdfkit";
 import { Worker } from "bullmq";
 import { createClerkClient } from "@clerk/express";
 
@@ -19,9 +19,18 @@ import { uploadCertificatePdf } from "./certificate.r2.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const TEMPLATE_DIR = path.join(__dirname, "template");
+const FONTS_DIR = path.join(TEMPLATE_DIR, "fonts");
 
-let globalBrowser = null;
-let cachedTemplateAssets = null;
+const PAGE_WIDTH = 1450;
+const PAGE_HEIGHT = 1024;
+
+const SIGNATORIES = [
+  { name: "ANKUR DIXIT", role: "FACULTY COORDINATOR", centerX: PAGE_WIDTH * 0.2271 },
+  { name: "PROF. (DR.) AMITA TRIPATHI", role: "DSW", centerX: PAGE_WIDTH * 0.501 },
+  { name: "PROF. (DR.) ALOK CHAUHAN", role: "DIRECTOR", centerX: PAGE_WIDTH * 0.7822 },
+];
+
+let cachedBgBuffer = null;
 let clerkClient = null;
 
 const getClerkClient = () => {
@@ -33,6 +42,50 @@ const getClerkClient = () => {
   return clerkClient;
 };
 
+const getBackgroundBuffer = async () => {
+  if (!cachedBgBuffer) {
+    cachedBgBuffer = await fs.readFile(
+      path.join(TEMPLATE_DIR, "certificate_background.png"),
+    );
+  }
+  return cachedBgBuffer;
+};
+
+const registerCertificateFonts = (doc) => {
+  const mediumPath = path.join(FONTS_DIR, "Cinzel-Medium.ttf");
+  const semiBoldPath = path.join(FONTS_DIR, "Cinzel-SemiBold.ttf");
+  const boldPath = path.join(FONTS_DIR, "Cinzel-Bold.ttf");
+
+  if (
+    existsSync(mediumPath) &&
+    existsSync(semiBoldPath) &&
+    existsSync(boldPath)
+  ) {
+    doc.registerFont("Cinzel-Medium", mediumPath);
+    doc.registerFont("Cinzel-SemiBold", semiBoldPath);
+    doc.registerFont("Cinzel-Bold", boldPath);
+    return {
+      medium: "Cinzel-Medium",
+      semiBold: "Cinzel-SemiBold",
+      bold: "Cinzel-Bold",
+    };
+  }
+
+  return {
+    medium: "Times-Roman",
+    semiBold: "Times-Bold",
+    bold: "Times-Bold",
+  };
+};
+
+const getNameStyle = (name) => {
+  const length = name.length;
+  if (length > 38) return { fontSize: 25, charSpacing: 0.5, wordSpacing: 3.5 };
+  if (length > 28) return { fontSize: 31, charSpacing: 0.93, wordSpacing: 4.34 };
+  if (length > 20) return { fontSize: 38, charSpacing: 1.52, wordSpacing: 5.32 };
+  return { fontSize: 46, charSpacing: 2.3, wordSpacing: 6.44 };
+};
+
 const resolveParticipantDisplayName = async (user) => {
   const dbName = String(user?.userName || "")
     .trim()
@@ -42,7 +95,6 @@ const resolveParticipantDisplayName = async (user) => {
     return dbName;
   }
 
-  // Fallback to Clerk firstName + lastName when MongoDB userName has no space (e.g. Clerk username fallback)
   if (user?.clerkId) {
     try {
       const client = getClerkClient();
@@ -58,55 +110,16 @@ const resolveParticipantDisplayName = async (user) => {
         }
       }
     } catch {
-      // Fall back cleanly to formatting dbName
+      // Fall back to formatted dbName if Clerk lookup fails
     }
   }
 
   return formatParticipantName(dbName) || "Participant";
 };
 
-const getBrowser = async () => {
-  if (!globalBrowser) {
-    const launchOptions = {
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
-    };
-
-    if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-      launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
-    }
-
-    globalBrowser = await puppeteer.launch(launchOptions);
-    globalBrowser.on("disconnected", () => {
-      globalBrowser = null;
-    });
-  }
-
-  return globalBrowser;
-};
-
-const getTemplateAssets = async () => {
-  if (!cachedTemplateAssets) {
-    const [cssContent, bgBuffer] = await Promise.all([
-      fs.readFile(path.join(TEMPLATE_DIR, "certificate.css"), "utf-8"),
-      fs.readFile(path.join(TEMPLATE_DIR, "certificate_background.png")),
-    ]);
-
-    cachedTemplateAssets = {
-      cssContent,
-      bgDataUri: `data:image/png;base64,${bgBuffer.toString("base64")}`,
-    };
-  }
-  return cachedTemplateAssets;
-};
-
 const formatCategory = (section, bracket) => {
-  const secRaw = String(section || "open")
-    .trim()
-    .toLowerCase();
-  const brkRaw = String(bracket || "open")
-    .trim()
-    .toLowerCase();
+  const secRaw = String(section || "open").trim().toLowerCase();
+  const brkRaw = String(bracket || "open").trim().toLowerCase();
 
   const secLabel =
     secRaw === "womens" || secRaw === "women"
@@ -126,23 +139,211 @@ const formatCategory = (section, bracket) => {
   return `${secLabel} (${brkRaw})`.toUpperCase();
 };
 
-const renderCertificateHtml = async ({ name, category }) => {
-  const templatePath = path.join(TEMPLATE_DIR, "certificate.ejs");
-  const [{ cssContent, bgDataUri }, rawHtml] = await Promise.all([
-    getTemplateAssets(),
-    ejs.renderFile(templatePath, { name, category }),
-  ]);
+const generateCertificatePdf = ({ name, category, bgBuffer }) =>
+  new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: [PAGE_WIDTH, PAGE_HEIGHT],
+      margin: 0,
+    });
+    const chunks = [];
+    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
 
-  return rawHtml
-    .replace(
-      /<link\s+rel=["']stylesheet["']\s+href=["']certificate\.css["']\s*\/?>/i,
-      () => `<style>${cssContent}</style>`,
-    )
-    .replace(
-      /src=["']certificate_background\.png["']/i,
-      () => `src="${bgDataUri}"`,
-    );
-};
+    try {
+      const fonts = registerCertificateFonts(doc);
+
+      doc.image(bgBuffer, 0, 0, { width: PAGE_WIDTH, height: PAGE_HEIGHT });
+
+      // Main heading: ACC
+      doc
+        .font(fonts.bold)
+        .fontSize(104)
+        .fillColor("#4d030e")
+        .text("ACC", 0, PAGE_HEIGHT * 0.243, {
+          width: PAGE_WIDTH,
+          align: "center",
+          characterSpacing: 4.16,
+        });
+
+      // Championship title
+      doc
+        .font(fonts.medium)
+        .fontSize(37)
+        .fillColor("#9e5d47")
+        .text("ABES CHESS CHAMPIONSHIP 2026", 0, PAGE_HEIGHT * 0.331, {
+          width: PAGE_WIDTH,
+          align: "center",
+          characterSpacing: 1.11,
+        });
+
+      // Certificate heading
+      doc
+        .font(fonts.bold)
+        .fontSize(46)
+        .fillColor("#4b040f")
+        .text("CERTIFICATE OF PARTICIPATION", 0, PAGE_HEIGHT * 0.386, {
+          width: PAGE_WIDTH,
+          align: "center",
+          characterSpacing: 1.61,
+        });
+
+      // Presentation label
+      doc
+        .font(fonts.bold)
+        .fontSize(22)
+        .fillColor("#111111")
+        .text("PRESENTED TO", 0, PAGE_HEIGHT * 0.47, {
+          width: PAGE_WIDTH,
+          align: "center",
+          characterSpacing: 1.1,
+        });
+
+      // Participant name (centered inside its dedicated container box)
+      const displayName = String(name || "PARTICIPANT")
+        .trim()
+        .toUpperCase();
+      const nameStyle = getNameStyle(displayName);
+      const nameBoxWidth = PAGE_WIDTH * 0.76;
+      const nameBoxX = (PAGE_WIDTH - nameBoxWidth) / 2;
+      const nameBoxTop = PAGE_HEIGHT * 0.51;
+      const nameBoxHeight = PAGE_HEIGHT * 0.088;
+
+      const nameHeight = doc
+        .font(fonts.bold)
+        .fontSize(nameStyle.fontSize)
+        .heightOfString(displayName, {
+          width: nameBoxWidth,
+          align: "center",
+          characterSpacing: nameStyle.charSpacing,
+          wordSpacing: nameStyle.wordSpacing,
+        });
+
+      const nameY = nameBoxTop + Math.max(0, (nameBoxHeight - nameHeight) / 2);
+
+      doc
+        .font(fonts.bold)
+        .fontSize(nameStyle.fontSize)
+        .fillColor("#4b040f")
+        .text(displayName, nameBoxX, nameY, {
+          width: nameBoxWidth,
+          align: "center",
+          characterSpacing: nameStyle.charSpacing,
+          wordSpacing: nameStyle.wordSpacing,
+        });
+
+      // Achievement statement (inline bold category on line 1)
+      const stmtY = PAGE_HEIGHT * 0.608;
+      const stmtSize = 21.5;
+      const stmtSpacing = stmtSize * 0.035;
+      const stmtLineStep = stmtSize * 1.56;
+
+      const part1 = "FOR PARTICIPATING IN THE ";
+      const part2 = String(category || "OPEN").toUpperCase();
+      const part3 = " CATEGORY AT ACC '26,";
+
+      const w1 = doc
+        .font(fonts.semiBold)
+        .fontSize(stmtSize)
+        .widthOfString(part1, { characterSpacing: stmtSpacing });
+      const w2 = doc
+        .font(fonts.bold)
+        .fontSize(stmtSize)
+        .widthOfString(part2, { characterSpacing: stmtSpacing });
+      const w3 = doc
+        .font(fonts.semiBold)
+        .fontSize(stmtSize)
+        .widthOfString(part3, { characterSpacing: stmtSpacing });
+      const line1X = (PAGE_WIDTH - (w1 + w2 + w3)) / 2;
+
+      doc.fillColor("#111111");
+      doc
+        .font(fonts.semiBold)
+        .fontSize(stmtSize)
+        .text(part1, line1X, stmtY, {
+          characterSpacing: stmtSpacing,
+          wordSpacing: 0,
+          lineBreak: false,
+        });
+      doc
+        .font(fonts.bold)
+        .fontSize(stmtSize)
+        .text(part2, line1X + w1, stmtY, {
+          characterSpacing: stmtSpacing,
+          wordSpacing: 0,
+          lineBreak: false,
+        });
+      doc
+        .font(fonts.semiBold)
+        .fontSize(stmtSize)
+        .text(part3, line1X + w1 + w2, stmtY, {
+          characterSpacing: stmtSpacing,
+          wordSpacing: 0,
+          lineBreak: false,
+        });
+
+      doc
+        .font(fonts.semiBold)
+        .fontSize(stmtSize)
+        .text(
+          "ORGANIZED BY THE EN-PASSANT CHESS FORUM OF ABES ENGINEERING",
+          0,
+          stmtY + stmtLineStep,
+          {
+            width: PAGE_WIDTH,
+            align: "center",
+            characterSpacing: stmtSpacing,
+            wordSpacing: 0,
+          },
+        );
+
+      doc
+        .font(fonts.semiBold)
+        .fontSize(stmtSize)
+        .text(
+          "COLLEGE, HELD ON 22ND AND 24TH NOVEMBER 2026.",
+          0,
+          stmtY + stmtLineStep * 2,
+          {
+            width: PAGE_WIDTH,
+            align: "center",
+            characterSpacing: stmtSpacing,
+            wordSpacing: 0,
+          },
+        );
+
+      // Footer signatories
+      const footerWidth = PAGE_WIDTH * 0.27;
+      const footerTop = PAGE_HEIGHT * 0.852;
+
+      for (const signatory of SIGNATORIES) {
+        const blockX = signatory.centerX - footerWidth / 2;
+        doc
+          .font(fonts.bold)
+          .fontSize(19.5)
+          .fillColor("#111111")
+          .text(signatory.name, blockX, footerTop, {
+            width: footerWidth,
+            align: "center",
+            characterSpacing: 0.585,
+          });
+
+        doc
+          .font(fonts.bold)
+          .fontSize(16)
+          .fillColor("#48070e")
+          .text(signatory.role, blockX, footerTop + 27, {
+            width: footerWidth,
+            align: "center",
+            characterSpacing: 0.56,
+          });
+      }
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
 
 const processCertificateJob = async (job) => {
   if (job.name !== "generate-certificate") return;
@@ -151,12 +352,15 @@ const processCertificateJob = async (job) => {
     job.data;
 
   try {
-    const [event, registration, user, certRecord] = await Promise.all([
-      eventRepo.findEventById(eventId),
-      eventRegRepo.findRegistrationById(registrationId),
-      userRepo.findById(userId),
-      certRepo.findCertificateById(certificateId),
-    ]);
+    const [event, registration, user, certRecord, bgBuffer] = await Promise.all(
+      [
+        eventRepo.findEventById(eventId),
+        eventRegRepo.findRegistrationById(registrationId),
+        userRepo.findById(userId),
+        certRepo.findCertificateById(certificateId),
+        getBackgroundBuffer(),
+      ],
+    );
 
     if (!event || !registration || !user) {
       throw new AppError(
@@ -181,28 +385,11 @@ const processCertificateJob = async (job) => {
       displayName = await resolveParticipantDisplayName(user);
     }
 
-    const html = await renderCertificateHtml({
+    const pdfBuffer = await generateCertificatePdf({
       name: displayName,
       category: formatCategory(registration.section, registration.bracket),
+      bgBuffer,
     });
-
-    const browser = await getBrowser();
-    const page = await browser.newPage();
-
-    let pdfBuffer;
-    try {
-      await page.setViewport({ width: 1450, height: 1024 });
-      await page.setContent(html, { waitUntil: "networkidle2", timeout: 60000 });
-      await page.evaluateHandle("document.fonts.ready");
-
-      pdfBuffer = await page.pdf({
-        printBackground: true,
-        preferCSSPageSize: true,
-        margin: { top: "0", right: "0", bottom: "0", left: "0" },
-      });
-    } finally {
-      await page.close();
-    }
 
     const s3Key = `certificates/${event._id}/cert_${registration._id}_${user._id}.pdf`;
     await uploadCertificatePdf(s3Key, pdfBuffer);

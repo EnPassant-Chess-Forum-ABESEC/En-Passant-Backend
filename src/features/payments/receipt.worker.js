@@ -1,15 +1,14 @@
 import { AppError } from "../../utils/AppError.js";
 import { workerLogger } from "../../utils/logger.js";
 import { Worker } from "bullmq";
-import { createRedisConnection, clearAdminCache } from "../../redis/redis.client.js";
+import {
+  createRedisConnection,
+  clearAdminCache,
+} from "../../redis/redis.client.js";
 import Payment from "./payment.model.js";
-import Event from "../events/event.model.js";
 import { EventRegistration } from "../events/registration/event.registration.model.js";
 
-import ejs from "ejs";
-import path from "path";
-import { fileURLToPath } from "url";
-import puppeteer from "puppeteer";
+import PDFDocument from "pdfkit";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 const getS3Client = () => {
@@ -23,27 +22,224 @@ const getS3Client = () => {
   });
 };
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-let globalBrowser = null;
-
-const getBrowser = async () => {
-  if (!globalBrowser) {
-    const launchOptions = {
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
-    };
-    if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-      launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
-    }
-    globalBrowser = await puppeteer.launch(launchOptions);
-    globalBrowser.on("disconnected", () => {
-      globalBrowser = null;
-    });
-  }
-  return globalBrowser;
+const drawDivider = (doc, y, left, right) => {
+  doc
+    .strokeColor("#e7e7e7")
+    .lineWidth(1)
+    .moveTo(left, y)
+    .lineTo(right, y)
+    .stroke();
 };
+
+const generateReceiptPdf = ({
+  paymentId,
+  date,
+  userName,
+  userEmail,
+  purpose,
+  amount,
+}) =>
+  new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 60 });
+    const chunks = [];
+    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    try {
+      const left = 60;
+      const right = doc.page.width - 60;
+      const contentWidth = right - left;
+
+      // Header
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(16)
+        .fillColor("#303030")
+        .text("En-Passant", left, 60);
+      doc
+        .font("Helvetica")
+        .fontSize(10.5)
+        .fillColor("#777777")
+        .text("ABES Engineering College, Ghaziabad, UP, India", left, 80);
+
+      doc
+        .font("Helvetica")
+        .fontSize(18)
+        .fillColor("#555555")
+        .text("OFFICIAL RECEIPT", left, 62, {
+          width: contentWidth,
+          align: "right",
+        });
+
+      drawDivider(doc, 112, left, right);
+
+      // Receipt Details
+      let y = 130;
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(12)
+        .fillColor("#555555")
+        .text("Receipt Details", left, y);
+      y += 22;
+
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10.5)
+        .fillColor("#303030")
+        .text("Receipt ID: ", left, y, { continued: true })
+        .font("Helvetica")
+        .text(paymentId);
+      y += 18;
+
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10.5)
+        .fillColor("#303030")
+        .text("Date: ", left, y, { continued: true })
+        .font("Helvetica")
+        .text(date);
+      y += 26;
+
+      drawDivider(doc, y, left, right);
+      y += 18;
+
+      // Customer Information
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(12)
+        .fillColor("#555555")
+        .text("Customer Information", left, y);
+      y += 22;
+
+      const halfWidth = (contentWidth - 24) / 2;
+      const nameText = `Name: ${userName}`;
+      const emailText = `Email: ${userEmail || "-"}`;
+      const customerRowHeight = Math.max(
+        doc.font("Helvetica").fontSize(10.5).heightOfString(nameText, {
+          width: halfWidth,
+        }),
+        doc.font("Helvetica").fontSize(10.5).heightOfString(emailText, {
+          width: halfWidth,
+        }),
+      );
+
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10.5)
+        .fillColor("#303030")
+        .text("Name: ", left, y, { width: halfWidth, continued: true })
+        .font("Helvetica")
+        .text(userName);
+
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10.5)
+        .fillColor("#303030")
+        .text("Email: ", left + halfWidth + 24, y, {
+          width: halfWidth,
+          continued: true,
+        })
+        .font("Helvetica")
+        .text(userEmail || "-");
+      y += Math.max(28, customerRowHeight + 14);
+
+      drawDivider(doc, y, left, right);
+      y += 18;
+
+      // Transaction Details table
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(12)
+        .fillColor("#555555")
+        .text("Transaction Details", left, y);
+      y += 22;
+
+      doc.rect(left, y, contentWidth, 26).fill("#e8e8e8");
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10.5)
+        .fillColor("#111111")
+        .text("Description", left + 8, y + 7)
+        .text("Price", left, y + 7, {
+          width: contentWidth - 8,
+          align: "right",
+        });
+      y += 26;
+
+      const purposeHeight = doc
+        .font("Helvetica")
+        .fontSize(10.5)
+        .heightOfString(purpose, { width: contentWidth * 0.72 });
+
+      doc
+        .font("Helvetica")
+        .fontSize(10.5)
+        .fillColor("#333333")
+        .text(purpose, left + 8, y + 8, { width: contentWidth * 0.72 })
+        .text(`Rs. ${amount}`, left, y + 8, {
+          width: contentWidth - 8,
+          align: "right",
+        });
+      y += Math.max(38, purposeHeight + 16);
+
+      drawDivider(doc, y, left, right);
+      y += 18;
+
+      // Financial Summary
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(12)
+        .fillColor("#555555")
+        .text("Financial Summary", left, y);
+      y += 22;
+
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10.5)
+        .fillColor("#303030")
+        .text("Total Amount:", left + 6, y)
+        .text(`Rs. ${amount}`, left, y, {
+          width: contentWidth - 6,
+          align: "right",
+        });
+      y += 20;
+
+      drawDivider(doc, y, left, right);
+      y += 10;
+
+      doc
+        .font("Helvetica-Bold")
+        .fontSize(10.5)
+        .fillColor("#303030")
+        .text("Payment Status:", left + 6, y)
+        .fillColor("#16a34a")
+        .text("Success", left, y, {
+          width: contentWidth - 6,
+          align: "right",
+        });
+      y += 20;
+
+      drawDivider(doc, y, left, right);
+      y += 28;
+
+      // Footer
+      doc
+        .font("Helvetica")
+        .fontSize(10)
+        .fillColor("#999999")
+        .text(
+          `© ${new Date().getFullYear()} En-Passant Chess Forum. All rights reserved.`,
+          left,
+          y,
+          { width: contentWidth, align: "center" },
+        );
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
 
 const processReceiptJob = async (job) => {
   const { name, data } = job;
@@ -93,10 +289,10 @@ const processReceiptJob = async (job) => {
       ? `${eventTitle}${sectionName ? ` - ${sectionName}` : ""}`
       : "Recruitment Registration Fee";
 
-    const templatePath = path.join(__dirname, "templates", "receipt.ejs");
-
-    const html = await ejs.renderFile(templatePath, {
-      paymentId: payment.utr ? `${payment._id} (${payment.utr})` : payment._id.toString(),
+    const pdfBuffer = await generateReceiptPdf({
+      paymentId: payment.utr
+        ? `${payment._id} (${payment.utr})`
+        : payment._id.toString(),
       date: new Date(payment.createdAt).toLocaleDateString("en-IN", {
         year: "numeric",
         month: "short",
@@ -107,19 +303,6 @@ const processReceiptJob = async (job) => {
       purpose: purposeText,
       amount: payment.amount / 100,
     });
-
-    const browser = await getBrowser();
-
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle2", timeout: 60000 });
-
-    const pdfBuffer = await page.pdf({
-      format: "A4",
-      printBackground: true,
-      margin: { top: "0", right: "0", bottom: "0", left: "0" },
-    });
-
-    await page.close();
 
     const backendUrl =
       process.env.BACKEND_URL ||
