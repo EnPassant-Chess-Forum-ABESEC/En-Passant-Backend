@@ -160,7 +160,7 @@ const generateCertificatePdf = ({ name, category, bgBuffer }) =>
         .font(fonts.bold)
         .fontSize(104)
         .fillColor("#4d030e")
-        .text("ACC", 0, PAGE_HEIGHT * 0.243, {
+        .text("ACC", 0, PAGE_HEIGHT * 0.218, {
           width: PAGE_WIDTH,
           align: "center",
           characterSpacing: 4.16,
