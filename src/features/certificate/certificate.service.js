@@ -26,12 +26,34 @@ export const formatParticipantName = (rawName) => {
 
 const isRegistrationOwner = (reg, userId) => {
   const uid = userId.toString();
+  const extractRefId = (ref) => ref?._id?.toString() || ref?.toString();
   return (
-    reg.registeredBy?.toString() === uid ||
-    reg.team?.leaderId?.toString() === uid ||
+    extractRefId(reg.registeredBy) === uid ||
+    extractRefId(reg.team?.leaderId) === uid ||
     (Array.isArray(reg.team?.members) &&
-      reg.team.members.some((m) => m?.userId?.toString() === uid))
+      reg.team.members.some((m) => extractRefId(m?.userId) === uid))
   );
+};
+
+const serializeCertificate = (cert, reg, event) => {
+  const certObj = cert?.toObject ? cert.toObject() : { ...cert };
+  const resolvedEvent =
+    event && event._id
+      ? {
+          _id: event._id,
+          title: event.title,
+          startDate: event.startDate,
+          endDate: event.endDate,
+        }
+      : certObj.eventId;
+
+  return {
+    ...certObj,
+    registrationId:
+      reg?._id || certObj.registrationId?._id || certObj.registrationId,
+    userId: certObj.userId?._id || certObj.userId,
+    eventId: resolvedEvent,
+  };
 };
 
 const extractUsersFromRegistration = (reg) => {
@@ -246,7 +268,7 @@ export const requestMyCertificate = async (user, { registrationId, name }) => {
     );
     return {
       status: "generated",
-      certificate: existingCert,
+      certificate: serializeCertificate(existingCert, reg, event),
       url,
       fileName: rawFileName.replace(/[^a-zA-Z0-9._-]/g, "_"),
     };
@@ -272,7 +294,7 @@ export const requestMyCertificate = async (user, { registrationId, name }) => {
 
   return {
     status: "pending",
-    certificate: certDoc,
+    certificate: serializeCertificate(certDoc, reg, event),
   };
 };
 

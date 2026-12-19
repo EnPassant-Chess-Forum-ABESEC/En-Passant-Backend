@@ -131,7 +131,7 @@ const formatCategory = (section, bracket) => {
   if (
     !brkRaw ||
     brkRaw === secRaw ||
-    (secRaw === "womens" && brkRaw === "open")
+    ((secRaw === "womens" || secRaw === "women") && brkRaw === "open")
   ) {
     return secLabel.toUpperCase();
   }
@@ -377,10 +377,10 @@ const processCertificateJob = async (job) => {
     }
 
     let displayName;
-    if (customName && String(customName).trim()) {
-      displayName = String(customName).trim().replace(/\s+/g, " ");
-    } else if (certRecord?.isCustomName && certRecord?.participantName) {
+    if (certRecord?.isCustomName && certRecord?.participantName) {
       displayName = certRecord.participantName;
+    } else if (customName && String(customName).trim()) {
+      displayName = String(customName).trim().replace(/\s+/g, " ");
     } else {
       displayName = await resolveParticipantDisplayName(user);
     }
