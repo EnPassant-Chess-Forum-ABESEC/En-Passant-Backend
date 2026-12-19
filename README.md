@@ -2,7 +2,7 @@
 
 This repository contains the backend API for the En-Passant's official website. Built with Node.js, Express, MongoDB, Redis (BullMQ), Clerk authentication, Cloudinary file storage.
 
-<img src="/docs/diagrams/en_pass_backend_overview.svg"  alt="System Overview Diagram" width="100%">
+<img src="/docs/diagrams/en_passant_backend_arch.svg"  alt="System Overview Diagram" width="100%">
 
 ## Services
 
