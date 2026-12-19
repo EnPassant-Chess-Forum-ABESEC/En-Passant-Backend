@@ -26,6 +26,14 @@ const certificateSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    nameChangeCount: {
+      type: Number,
+      default: 0,
+    },
+    generationCount: {
+      type: Number,
+      default: 0,
+    },
     section: {
       type: String,
       default: "open",

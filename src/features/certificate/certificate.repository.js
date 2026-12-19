@@ -9,7 +9,11 @@ export const upsertCertificate = async (
   bracket,
   options = {},
 ) => {
-  const { isCustomName = false, preserveCustomName = false } = options;
+  const {
+    isCustomName = false,
+    preserveCustomName = false,
+    incrementNameChange = false,
+  } = options;
 
   let resolvedName = participantName;
   if (preserveCustomName) {
@@ -34,14 +38,91 @@ export const upsertCertificate = async (
     setFields.isCustomName = true;
   }
 
+  const updateOp = { $set: setFields };
+  if (incrementNameChange) {
+    updateOp.$inc = { nameChangeCount: 1 };
+  }
+
   return Certificate.findOneAndUpdate(
     { registrationId, userId },
-    {
-      $set: setFields,
-    },
+    updateOp,
     { upsert: true, returnDocument: "after" },
   );
 };
+
+export const createInitialCertificate = async ({
+  eventId,
+  registrationId,
+  userId,
+  participantName,
+  isCustomName = false,
+  nameChangeCount = 0,
+  section,
+  bracket,
+}) =>
+  Certificate.create({
+    eventId,
+    registrationId,
+    userId,
+    participantName,
+    isCustomName,
+    nameChangeCount,
+    section: section || "open",
+    bracket: bracket || "open",
+    status: "pending",
+    lastError: null,
+  });
+
+export const claimCertificateNameChange = async (certId, participantName) =>
+  Certificate.findOneAndUpdate(
+    {
+      _id: certId,
+      isCustomName: { $ne: true },
+      $and: [
+        {
+          $or: [
+            { nameChangeCount: { $lt: 1 } },
+            { nameChangeCount: { $exists: false } },
+          ],
+        },
+        {
+          $or: [
+            { generationCount: { $lt: 2 } },
+            { generationCount: { $exists: false } },
+          ],
+        },
+      ],
+    },
+    {
+      $set: {
+        participantName,
+        isCustomName: true,
+        status: "pending",
+        lastError: null,
+      },
+      $inc: { nameChangeCount: 1 },
+    },
+    { returnDocument: "after" },
+  );
+
+export const retryFailedCertificate = async (certId) =>
+  Certificate.findOneAndUpdate(
+    {
+      _id: certId,
+      status: "failed",
+      $or: [
+        { generationCount: { $lt: 2 } },
+        { generationCount: { $exists: false } },
+      ],
+    },
+    {
+      $set: {
+        status: "pending",
+        lastError: null,
+      },
+    },
+    { returnDocument: "after" },
+  );
 
 export const markCertificateGenerated = async (
   certId,
@@ -62,6 +143,7 @@ export const markCertificateGenerated = async (
     certId,
     {
       $set: updateFields,
+      $inc: { generationCount: 1 },
     },
     {
       returnDocument: "after",
